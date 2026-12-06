@@ -1,9 +1,13 @@
 # ----- Build Stage -----
-FROM node:lts-alpine AS builder
+# node:lts-alpine moved to Node 26 on 2026-10-28. Those images do not ship
+# corepack, so `corepack enable` exits 127. Node 24 is the previous LTS and
+# still receives security updates. Install pnpm with npm so the build does
+# not depend on corepack being in the base image.
+FROM node:24-alpine AS builder
 WORKDIR /app
 
 # Install pnpm
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+RUN npm install -g pnpm@10.33.0
 
 # Copy package and configuration
 COPY package.json pnpm-lock.yaml tsconfig.json .npmrc ./
@@ -15,11 +19,11 @@ COPY src ./src
 RUN pnpm install --frozen-lockfile && pnpm run build
 
 # ----- Production Stage -----
-FROM node:lts-alpine
+FROM node:24-alpine
 WORKDIR /app
 
 # Install pnpm
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+RUN npm install -g pnpm@10.33.0
 
 # Copy built artifacts
 COPY --from=builder /app/build ./build
